@@ -77,3 +77,7 @@ Si un programa cuelga o tumba al ayudante, el script lo anota en `%APPDATA%\lupa
 | 0.3 | 2026-12-08 | Primer seguimiento de la escritura |
 | 0.2 | 2026-12-08 | Radio definido y área fija para el gesto |
 | 0.1 | 2026-12-08 | Primera versión |
+
+## Licencia
+
+[MIT](LICENSE)
