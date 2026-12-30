@@ -1,5 +1,5 @@
 ; =============================================================================
-; lupa_gesto.ahk  ·  Versión 0.8 (2026-12-18)
+; lupa_gesto.ahk  ·  Versión 0.9 (2026-12-30)
 ; -----------------------------------------------------------------------------
 ; QUÉ HACE
 ;   Abre y cierra la Lupa nativa de Windows (Magnify.exe) con un gesto
@@ -58,6 +58,16 @@
 ;       que el cursor quede a SEGUIR_MARGEN del borde izquierdo de la zona
 ;       (deja espacio para seguir escribiendo) y centrado en alto.
 ;   Programas que no informan su cursor de texto: no hace nada.
+;
+; CAMBIOS 0.8 -> 0.9  (WhatsApp: la lupa se iba a la derecha)
+;   - 2026-12-30: WhatsApp ya no ofrece TextPattern2; se lee con
+;     TextPattern.GetSelection. Cuando la línea pasa de unos 400 px el rango
+;     del cursor llega vacío y el «carácter siguiente» (ExpandToEnclosingUnit)
+;     devuelve el rectángulo de un botón a la derecha del cuadro (60 x 61 px),
+;     así que la lupa saltaba lejos del texto.
+;   - Ahora, si el rango del cursor está vacío, se usa primero el borde derecho
+;     del carácter anterior y solo después el siguiente. Además todo
+;     rectángulo se descarta si cae fuera del cuadro de texto (elemento).
 ;
 ; CAMBIOS 0.7 -> 0.8  (WhatsApp y barra de direcciones del Explorador)
 ;   - Esos programas (WinUI 3 / XAML) no informan el cursor de texto ni por la
@@ -717,7 +727,7 @@ Aviso(texto) {
 ; ----------------------------------------------------------------------------
 ConfigurarBandeja() {
     global gSeguir
-    A_IconTip := "Lupa por gesto v0.8"
+    A_IconTip := "Lupa por gesto v0.9"
     m := A_TrayMenu
     m.Delete()
     m.Add("Pausar gesto", MenuPausar)
@@ -921,14 +931,18 @@ CaretDeElemento(el) {
                 }
             }
             if rng {
-                r := RectDeRango(rng)
+                caja := Buffer(16, 0)
+                try ComCall(43, el, "ptr", caja)
+                r := RectDeRango(rng, caja)
                 if !r {
                     cl := 0
                     ComCall(3, rng, "ptr*", &cl)
                     if cl {
                         try {
-                            ComCall(6, cl, "int", 0)
-                            r := RectDeRango(cl)
+                            mov := 0
+                            ComCall(14, cl, "int", 0, "int", 0, "int", -1, "int*", &mov)
+                            if mov
+                                r := RectDeRango(cl, caja, true)
                         }
                         ObjRelease(cl)
                     }
@@ -938,10 +952,8 @@ CaretDeElemento(el) {
                     ComCall(3, rng, "ptr*", &cl)
                     if cl {
                         try {
-                            mov := 0
-                            ComCall(14, cl, "int", 0, "int", 0, "int", -1, "int*", &mov)
-                            if mov
-                                r := RectDeRango(cl, true)
+                            ComCall(6, cl, "int", 0)
+                            r := RectDeRango(cl, caja)
                         }
                         ObjRelease(cl)
                     }
@@ -955,18 +967,31 @@ CaretDeElemento(el) {
     return r
 }
 
-RectDeRango(rng, derecha := false) {
+DentroDeCaja(x, y, caja) {
+    l := NumGet(caja, 0, "int"), t := NumGet(caja, 4, "int")
+    rr := NumGet(caja, 8, "int"), b := NumGet(caja, 12, "int")
+    if (rr <= l) || (b <= t)
+        return true
+    return (x >= l - 4) && (x <= rr + 4) && (y >= t - 4) && (y <= b + 4)
+}
+
+RectDeRango(rng, caja, derecha := false) {
     psa := 0
     ComCall(10, rng, "ptr*", &psa)
     if !psa
         return 0
     sa := ComValue(0x2005, psa)
-    k := sa.MaxIndex() - 3
-    if (k < 0)
-        return 0
-    if derecha
-        return Empaquetar(Round(sa[k] + sa[k + 2]), Round(sa[k + 1]), Round(sa[k + 3]))
-    return Empaquetar(Round(sa[0]), Round(sa[1]), Round(sa[3]))
+    n := (sa.MaxIndex() + 1) // 4
+    loop n {
+        k := derecha ? (n - A_Index) * 4 : (A_Index - 1) * 4
+        x := Round(derecha ? sa[k] + sa[k + 2] : sa[k])
+        y := Round(sa[k + 1]), hh := Round(sa[k + 3])
+        if (hh < 4)
+            continue
+        if DentroDeCaja(x, y + hh // 2, caja)
+            return Empaquetar(x, y, hh)
+    }
+    return 0
 }
 
 LeerMSAA(h) {

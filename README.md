@@ -2,7 +2,7 @@
 
 Script de AutoHotkey v2 que abre y cierra la Lupa de Windows con un gesto circular del mouse, y hace que el lente siga lo que se escribe.
 
-Versión vigente: **0.8** (`lupa_gesto.ahk`). Las versiones anteriores están en `historial/`.
+Versión vigente: **0.9** (`lupa_gesto.ahk`). Las versiones anteriores están en `historial/`.
 
 ## Qué hace
 
@@ -69,6 +69,7 @@ Si un programa cuelga o tumba al ayudante, el script lo anota en `%APPDATA%\lupa
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.9 | 2026-12-30 | En WhatsApp el lente ya no se va lejos al escribir líneas largas |
 | 0.8 | 2026-12-28 | Sigue la escritura en WhatsApp, por UI Automation |
 | 0.7 | 2026-12-17 | Corrige el cierre con error crítico; la lectura por accesibilidad pasa a un ayudante |
 | 0.6 | 2026-12-13 | Lectura directa por accesibilidad y lista de programas excluidos |
